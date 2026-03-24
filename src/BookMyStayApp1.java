@@ -1,70 +1,116 @@
 /**
- * UseCase3InventorySetup
+ * BookMyStayApp1
  *
- * Demonstrates centralized room inventory management using HashMap.
- * This version replaces scattered availability variables with a single source of truth.
+ * Demonstrates room search and availability check with centralized inventory,
+ * providing read-only access to room availability and details.
  *
  * @author Sabariraja
- * @version 3.1
+ * @version 4.0
  */
 
 import java.util.HashMap;
 import java.util.Map;
 
-public class BookMyStayApp1 {
+abstract class Room {
+    private final int numberOfBeds;
+    private final double size;
+    private final double price;
 
-    // Inventory map: room type -> available count
-    private Map<String, Integer> inventory;
+    public Room(int numberOfBeds, double size, double price) {
+        this.numberOfBeds = numberOfBeds;
+        this.size = size;
+        this.price = price;
+    }
 
-    // Constructor initializes inventory with room types and availability
-    public BookMyStayApp1() {
-        inventory = new HashMap<>();
-        // Register room types with initial availability
+    public int getNumberOfBeds() { return numberOfBeds; }
+    public double getSize() { return size; }
+    public double getPrice() { return price; }
+
+    public abstract String getRoomType();
+
+    public void displayDetails() {
+        System.out.println(getRoomType() + ":");
+        System.out.println("  Beds: " + numberOfBeds);
+        System.out.println("  Size: " + size + " sq.m");
+        System.out.println("  Price per night: $" + price);
+    }
+}
+
+class SingleRoom extends Room {
+    public SingleRoom() { super(1, 15.0, 50.0); }
+    @Override public String getRoomType() { return "Single Room"; }
+}
+
+class DoubleRoom extends Room {
+    public DoubleRoom() { super(2, 25.0, 90.0); }
+    @Override public String getRoomType() { return "Double Room"; }
+}
+
+class SuiteRoom extends Room {
+    public SuiteRoom() { super(3, 45.0, 150.0); }
+    @Override public String getRoomType() { return "Suite Room"; }
+}
+
+// Centralized Inventory Manager - manages room availability (read-only for this use case)
+class InventoryManager {
+
+    private final Map<String, Integer> inventory = new HashMap<>();
+
+    public InventoryManager() {
         inventory.put("Single Room", 10);
         inventory.put("Double Room", 5);
         inventory.put("Suite Room", 2);
     }
 
-    // Retrieve availability for a room type
     public int getAvailability(String roomType) {
         return inventory.getOrDefault(roomType, 0);
     }
+}
 
-    // Update availability for a room type (add or subtract)
-    public void updateAvailability(String roomType, int change) {
-        int current = inventory.getOrDefault(roomType, 0);
-        int updated = current + change;
-        if (updated < 0) {
-            System.out.println("Cannot reduce availability below zero for " + roomType);
-            return;
-        }
-        inventory.put(roomType, updated);
+// Search service providing read-only search functionality
+class RoomSearchService {
+
+    private final InventoryManager inventoryManager;
+    private final Map<String, Room> rooms = new HashMap<>();
+
+    public RoomSearchService(InventoryManager inventoryManager) {
+        this.inventoryManager = inventoryManager;
+
+        rooms.put("Single Room", new SingleRoom());
+        rooms.put("Double Room", new DoubleRoom());
+        rooms.put("Suite Room", new SuiteRoom());
     }
 
-    // Display current inventory state
-    public void displayInventory() {
-        System.out.println("Current Room Inventory:");
-        for (Map.Entry<String, Integer> entry : inventory.entrySet()) {
-            System.out.println(entry.getKey() + ": " + entry.getValue() + " available");
+    public void searchAndDisplayAvailableRooms() {
+        System.out.println("Available Rooms:");
+
+        boolean foundAvailable = false;
+
+        for (Map.Entry<String, Room> entry : rooms.entrySet()) {
+            String roomType = entry.getKey();
+            int availability = inventoryManager.getAvailability(roomType);
+
+            if (availability > 0) {
+                entry.getValue().displayDetails();
+                System.out.println("  Available: " + availability + "\n");
+                foundAvailable = true;
+            }
+        }
+
+        if (!foundAvailable) {
+            System.out.println("No rooms available at this time.");
         }
     }
+}
 
+public class BookMyStayApp1 {
     public static void main(String[] args) {
-        // Initialize inventory manager
-        BookMyStayApp1 inventoryManager = new BookMyStayApp1();
+        InventoryManager inventoryManager = new InventoryManager();
+        RoomSearchService searchService = new RoomSearchService(inventoryManager);
 
-        // Display initial inventory
-        inventoryManager.displayInventory();
+        // Guest initiates room search
+        searchService.searchAndDisplayAvailableRooms();
 
-        // Simulate some updates
-        System.out.println("\nBooking 2 Single Rooms...");
-        inventoryManager.updateAvailability("Single Room", -2);
-
-        System.out.println("Adding 1 Suite Room...");
-        inventoryManager.updateAvailability("Suite Room", 1);
-
-        // Display updated inventory
-        System.out.println();
-        inventoryManager.displayInventory();
+        // No state mutation during search
     }
 }
